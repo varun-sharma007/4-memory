@@ -1,0 +1,349 @@
+package rules
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+import com.example.fourmemory.contract.DecisionOutcome;
+import com.example.fourmemory.contract.EnforcementMode;
+
+import com.example.fourmemory.procedural.HeuristicContributionDto;
+import com.example.fourmemory.procedural.RuleFindingDto;
+
+import com.example.fourmemory.procedural.fact.ClaimFact;
+import com.example.fourmemory.procedural.fact.EpisodicAggregateFact;
+import com.example.fourmemory.procedural.fact.HighValueClaimFact;
+import com.example.fourmemory.procedural.fact.IncompleteEvidenceFact;
+import com.example.fourmemory.procedural.fact.EnhancedReviewFact;
+import com.example.fourmemory.procedural.fact.RuleOutputCollector;
+
+
+/*
+ * Business-specific factor weights are loaded from the active,
+ * versioned PostgreSQL procedural configuration.
+ *
+ * Expected entries:
+ *
+ * HIGH_VALUE            -> Double
+ * INCOMPLETE_EVIDENCE   -> Double
+ * EPISODIC_ESCALATION   -> Double
+ *
+ * These are governed procedural factor weights. They are different
+ * from dynamic memory-source trust weights maintained by Statistical
+ * Memory.
+ */
+global java.util.Map heuristicWeights;
+
+
+/*
+ * ================================================================
+ * PHASE 1: PROCEDURAL CLASSIFICATION
+ * ================================================================
+ *
+ * These rules derive controlled procedural facts from immutable input
+ * facts. Authoritative claim and policy facts are never modified.
+ */
+
+
+/*
+ * Detect a high-value claim.
+ *
+ * If the claim amount is greater than 100,000, the rule:
+ *
+ * 1. Inserts HighValueClaimFact.
+ * 2. Records the fired rule.
+ * 3. Records the derived fact.
+ * 4. Produces a transparent heuristic contribution.
+ */
+rule "DRL_DERIVE_HIGH_VALUE"
+    agenda-group "classification"
+    no-loop true
+when
+    $claim : ClaimFact(
+        $claimId : claimId,
+        $amount : amount,
+        amount != null,
+        amount.compareTo(new BigDecimal("100000")) > 0
+    )
+
+    not HighValueClaimFact(
+        claimId == $claimId
+    )
+
+    $collector : RuleOutputCollector()
+then
+    HighValueClaimFact derived =
+        new HighValueClaimFact($claimId);
+
+    insert(derived);
+
+    $collector.addFiredRule(
+        "DRL_DERIVE_HIGH_VALUE"
+    );
+
+    $collector.addDerivedFact(
+        "HighValueClaimFact:" + $claimId
+    );
+
+    double configuredWeight =
+        ((Number) heuristicWeights.get(
+            "HIGH_VALUE"
+        )).doubleValue();
+
+    $collector.addContribution(
+        new HeuristicContributionDto(
+            "HIGH_VALUE",
+            configuredWeight,
+            configuredWeight,
+            List.of(),
+            Map.of(
+                "claimId", $claimId,
+                "claimAmount", $amount,
+                "threshold", new BigDecimal("100000"),
+                "comparison", "GREATER_THAN"
+            )
+        )
+    );
+end
+
+
+/*
+ * Detect incomplete evidence.
+ *
+ * The ClaimFact receives the result of the document-completeness
+ * evaluation performed by the Procedural Memory service.
+ *
+ * If the required evidence is incomplete, this rule:
+ *
+ * 1. Inserts IncompleteEvidenceFact.
+ * 2. Records the derived fact.
+ * 3. Adds a transparent heuristic contribution.
+ *
+ * Mandatory document handling is also performed by the DMN decision.
+ * This DRL rule adds the evidence as a heuristic factor for chained
+ * reasoning.
+ */
+rule "DRL_DERIVE_INCOMPLETE_EVIDENCE"
+    agenda-group "classification"
+    no-loop true
+when
+    $claim : ClaimFact(
+        $claimId : claimId,
+        documentsComplete == false
+    )
+
+    not IncompleteEvidenceFact(
+        claimId == $claimId
+    )
+
+    $collector : RuleOutputCollector()
+then
+    IncompleteEvidenceFact derived =
+        new IncompleteEvidenceFact($claimId);
+
+    insert(derived);
+
+    $collector.addFiredRule(
+        "DRL_DERIVE_INCOMPLETE_EVIDENCE"
+    );
+
+    $collector.addDerivedFact(
+        "IncompleteEvidenceFact:" + $claimId
+    );
+
+    double configuredWeight =
+        ((Number) heuristicWeights.get(
+            "INCOMPLETE_EVIDENCE"
+        )).doubleValue();
+
+    $collector.addContribution(
+        new HeuristicContributionDto(
+            "INCOMPLETE_EVIDENCE",
+            configuredWeight,
+            configuredWeight,
+            List.of(),
+            Map.of(
+                "claimId", $claimId,
+                "documentsComplete", false
+            )
+        )
+    );
+end
+
+
+/*
+ * Forward-chaining rule.
+ *
+ * A claim that is both high-value and has incomplete evidence is
+ * classified as requiring enhanced review.
+ *
+ * This rule demonstrates the main reason DRL is used alongside
+ * DMN/FEEL: one rule can derive a fact that activates another rule.
+ */
+rule "DRL_DERIVE_ENHANCED_REVIEW"
+    agenda-group "classification"
+    no-loop true
+when
+    HighValueClaimFact(
+        $claimId : claimId
+    )
+
+    IncompleteEvidenceFact(
+        claimId == $claimId
+    )
+
+    not EnhancedReviewFact(
+        claimId == $claimId
+    )
+
+    $collector : RuleOutputCollector()
+then
+    EnhancedReviewFact derived =
+        new EnhancedReviewFact(
+            $claimId,
+            "High-value claim has incomplete evidence"
+        );
+
+    insert(derived);
+
+    $collector.addFiredRule(
+        "DRL_DERIVE_ENHANCED_REVIEW"
+    );
+
+    $collector.addDerivedFact(
+        "EnhancedReviewFact:" + $claimId
+    );
+end
+
+
+/*
+ * ================================================================
+ * PHASE 2: EPISODIC-DEPENDENT HEURISTICS
+ * ================================================================
+ *
+ * Episodic evidence is advisory. It must never create a mandatory
+ * rejection by itself.
+ */
+
+
+/*
+ * Similar reviewed claims may indicate that manual review is useful.
+ *
+ * Conditions:
+ *
+ * - At least three qualifying reviewed cases exist.
+ * - Episodic local support is at least 0.20.
+ * - At least 60% of qualifying cases required manual review.
+ *
+ * The output explicitly declares its dependency on the Episodic
+ * retrieval result. The Decision Fusion Engine can therefore apply
+ * correlation discounting and avoid double-counting the same evidence.
+ */
+rule "DRL_EPISODIC_ESCALATION"
+    agenda-group "heuristic"
+    no-loop true
+when
+    $episodic : EpisodicAggregateFact(
+        qualifyingCaseCount >= 3,
+        localSupport >= 0.20,
+        manualReviewRate >= 0.60
+    )
+
+    $collector : RuleOutputCollector()
+then
+    double configuredWeight =
+        ((Number) heuristicWeights.get(
+            "EPISODIC_ESCALATION"
+        )).doubleValue();
+
+    double manualReviewRate =
+        $episodic.getManualReviewRate();
+
+    /*
+     * The configured factor weight is moderated by the observed
+     * manual-review rate from similar reviewed cases.
+     */
+    double actualContribution =
+        configuredWeight * manualReviewRate;
+
+    String dependencyReference =
+        "EPISODIC:" + $episodic.getRetrievalId();
+
+    $collector.addFiredRule(
+        "DRL_EPISODIC_ESCALATION"
+    );
+
+    $collector.addContribution(
+        new HeuristicContributionDto(
+            "EPISODIC_ESCALATION",
+            configuredWeight,
+            actualContribution,
+            List.of(dependencyReference),
+            Map.of(
+                "retrievalId",
+                    $episodic.getRetrievalId(),
+                "qualifyingCaseCount",
+                    $episodic.getQualifyingCaseCount(),
+                "episodicLocalSupport",
+                    $episodic.getLocalSupport(),
+                "manualReviewRate",
+                    manualReviewRate,
+                "minimumRequiredCases",
+                    3,
+                "minimumRequiredReviewRate",
+                    0.60
+            )
+        )
+    );
+end
+
+
+/*
+ * ================================================================
+ * PHASE 3: RECOMMENDATION FINDINGS
+ * ================================================================
+ *
+ * These rules convert derived procedural classifications into
+ * structured, traceable findings.
+ */
+
+
+/*
+ * Produce a SOFT finding when EnhancedReviewFact has been derived.
+ *
+ * The finding does not bypass Decision Fusion. It contributes a
+ * transparent procedural recommendation and remains eligible for
+ * trust discounting and evidence fusion.
+ */
+rule "DRL_ENHANCED_REVIEW_RULE"
+    agenda-group "recommendation"
+    no-loop true
+when
+    $review : EnhancedReviewFact(
+        $claimId : claimId,
+        $reason : reason
+    )
+
+    $collector : RuleOutputCollector()
+then
+    $collector.addFiredRule(
+        "DRL_ENHANCED_REVIEW_RULE"
+    );
+
+    $collector.addFinding(
+        new RuleFindingDto(
+            "ENHANCED_REVIEW",
+            "ENHANCED_REVIEW_INDICATED",
+            $reason,
+            "WARNING",
+            EnforcementMode.SOFT,
+            false,
+            Map.of(
+                "claimId", $claimId,
+                "derivedFact", "EnhancedReviewFact",
+                "recommendedOutcome",
+                    DecisionOutcome.MANUAL_REVIEW.name()
+            )
+        )
+    );
+end

@@ -1,0 +1,72 @@
+server:
+  port: 8080
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: four-memory-poc
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/four_memory}
+    username: ${DB_USERNAME:four_memory}
+    password: ${DB_PASSWORD:four_memory}
+    hikari:
+      maximum-pool-size: 10
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+app:
+  semantic:
+    fuseki-url: ${FUSEKI_URL:http://localhost:3030}
+    dataset: claims
+    username: admin
+    password: ${FUSEKI_ADMIN_PASSWORD:changeit}
+    ontology-resource: classpath:ontology/insurance.ttl
+    ontology-graph: http://example.com/graph/ontology
+
+  episodic:
+    embedding-url: ${EMBEDDING_URL:http://localhost:8090}
+    embedding-model: sentence-transformers/all-mpnet-base-v2
+    dimensions: 768
+    top-k: 5
+    minimum-similarity: 0.40
+
+  statistical:
+    method: BETA_REPUTATION
+    method-version: 1.0
+    minimum-specific-samples: 20
+    default-alpha: 8.0
+    default-beta: 2.0
+
+  procedural:
+    package-key: health-claims
+    maximum-rule-firings: 100
+
+  fusion:
+    policy-version: ds-v1
+    high-conflict-threshold: 0.85
+    dependency-discount: 0.85
+
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-2.0-flash}
+    base-url: https://generativelanguage.googleapis.com
+
+logging:
+  level:
+    com.example.fourmemory: INFO
+    org.drools: WARN
+    org.kie: WARN

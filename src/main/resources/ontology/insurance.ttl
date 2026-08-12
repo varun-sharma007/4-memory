@@ -1,0 +1,75 @@
+@prefix ins: <http://example.com/insurance#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ins:InsuranceOntology
+    a owl:Ontology ;
+    owl:versionInfo "1.0.0" .
+
+# =========================================================
+# Claim hierarchy
+# =========================================================
+
+ins:Claim
+    a owl:Class .
+
+ins:HealthClaim
+    a owl:Class ;
+    rdfs:subClassOf ins:Claim .
+
+ins:HospitalizationClaim
+    a owl:Class ;
+    rdfs:subClassOf ins:HealthClaim .
+
+ins:MotorClaim
+    a owl:Class ;
+    rdfs:subClassOf ins:Claim .
+
+ins:Policy
+    a owl:Class .
+
+ins:Document
+    a owl:Class .
+
+ins:DischargeSummary
+    a owl:Class ;
+    rdfs:subClassOf ins:Document .
+
+ins:Invoice
+    a owl:Class ;
+    rdfs:subClassOf ins:Document .
+
+# =========================================================
+# Relationships
+# =========================================================
+
+ins:hasPolicy
+    a owl:ObjectProperty ;
+    rdfs:domain ins:Claim ;
+    rdfs:range ins:Policy .
+
+ins:hasDocument
+    a owl:ObjectProperty ;
+    rdfs:domain ins:Claim ;
+    rdfs:range ins:Document .
+
+# =========================================================
+# Data properties
+# =========================================================
+
+ins:claimAmount
+    a owl:DatatypeProperty ;
+    rdfs:domain ins:Claim ;
+    rdfs:range xsd:decimal .
+
+ins:remainingInsuredAmount
+    a owl:DatatypeProperty ;
+    rdfs:domain ins:Policy ;
+    rdfs:range xsd:decimal .
+
+ins:policyActive
+    a owl:DatatypeProperty ;
+    rdfs:domain ins:Policy ;
+    rdfs:range xsd:boolean .

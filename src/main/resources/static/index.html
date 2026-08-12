@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0"
+    >
+    <title>Four-Memory Decision PoC</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header>
+    <div class="container">
+        <h1>Four-Memory Insurance Decision PoC</h1>
+        <p>
+            Semantic, Episodic, Statistical and Procedural
+            reasoning with dynamic trust and Dempster–Shafer fusion.
+        </p>
+    </div>
+</header>
+
+<main class="container">
+    <section class="panel">
+        <h2>Claim Input</h2>
+
+        <form id="evaluation-form">
+            <div class="grid">
+                <label>
+                    Request ID
+                    <input id="requestId" required>
+                </label>
+
+                <label>
+                    Claim ID
+                    <input id="claimId" value="CLM-1001" required>
+                </label>
+
+                <label>
+                    Policy ID
+                    <input id="policyId" value="POL-1001" required>
+                </label>
+
+                <label>
+                    Claim amount
+                    <input
+                            id="claimAmount"
+                            type="number"
+                            value="150000"
+                            min="0"
+                            required
+                    >
+                </label>
+
+                <label>
+                    Remaining insured amount
+                    <input
+                            id="remainingAmount"
+                            type="number"
+                            value="500000"
+                            min="0"
+                            required
+                    >
+                </label>
+
+                <label>
+                    Policy status
+                    <select id="policyActive">
+                        <option value="true">Active</option>
+                        <option value="false">Inactive</option>
+                    </select>
+                </label>
+
+                <label>
+                    Discharge summary
+                    <select id="documentComplete">
+                        <option value="true">
+                            Present and verified
+                        </option>
+                        <option value="false">
+                            Missing or unverified
+                        </option>
+                    </select>
+                </label>
+
+                <label>
+                    Policy start
+                    <input
+                            id="policyStart"
+                            type="date"
+                            value="2025-01-01"
+                            required
+                    >
+                </label>
+
+                <label>
+                    Incident date
+                    <input
+                            id="incidentDate"
+                            type="date"
+                            value="2026-08-01"
+                            required
+                    >
+                </label>
+            </div>
+
+            <label>
+                Description
+                <textarea id="description" required>
+High-value hospitalization claim requiring coverage review
+                </textarea>
+            </label>
+
+            <button id="evaluateButton" type="submit">
+                Evaluate
+            </button>
+        </form>
+
+        <p id="loading" class="hidden">
+            Running memory components...
+        </p>
+
+        <div id="error" class="error hidden"></div>
+    </section>
+
+    <section id="decision-section" class="hidden">
+        <div class="decision-card">
+            <div>
+                <h2>System Decision</h2>
+                <div id="decision" class="decision"></div>
+                <div id="confidence"></div>
+                <div id="conflict"></div>
+            </div>
+
+            <span id="status" class="badge"></span>
+        </div>
+
+        <section class="panel">
+            <h2>Grounded Explanation</h2>
+            <p id="explanation"></p>
+        </section>
+
+        <div class="memory-grid">
+            <article class="memory-card">
+                <h3>Semantic Memory</h3>
+                <pre id="semantic"></pre>
+            </article>
+
+            <article class="memory-card">
+                <h3>Episodic Memory</h3>
+                <pre id="episodic"></pre>
+            </article>
+
+            <article class="memory-card">
+                <h3>Statistical Memory</h3>
+                <pre id="statistical"></pre>
+            </article>
+
+            <article class="memory-card procedural">
+                <h3>Procedural Memory</h3>
+                <pre id="procedural"></pre>
+            </article>
+        </div>
+
+        <section class="panel">
+            <h2>Decision Trace</h2>
+            <pre id="trace"></pre>
+        </section>
+    </section>
+
+    <section id="review-section" class="panel hidden">
+        <h2>Human Review</h2>
+
+        <p>
+            Review the system suggestion. The reviewed outcome will
+            become an episode and update dynamic trust.
+        </p>
+
+        <div class="grid">
+            <label>
+                Reviewed decision
+                <select id="reviewedDecision">
+                    <option value="APPROVE">Approve</option>
+                    <option value="NEED_MORE_INFORMATION">
+                        Need more information
+                    </option>
+                    <option value="MANUAL_REVIEW">
+                        Manual review
+                    </option>
+                    <option value="REJECT">Reject</option>
+                </select>
+            </label>
+
+            <label>
+                Reviewer
+                <input id="reviewer" value="claim-manager">
+            </label>
+        </div>
+
+        <label>
+            Review reason
+            <textarea id="reviewReason">
+Reviewed using the supplied evidence and rule trace.
+            </textarea>
+        </label>
+
+        <div class="buttons">
+            <button id="acceptButton">
+                Accept system suggestion
+            </button>
+
+            <button id="overrideButton" class="secondary">
+                Submit override
+            </button>
+        </div>
+
+        <pre id="reviewResult"></pre>
+    </section>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>

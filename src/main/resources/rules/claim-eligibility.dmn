@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions
+    xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+    id="claim-eligibility-definitions"
+    name="Claim Eligibility Model"
+    namespace="http://example.com/dmn/claim-eligibility">
+
+    <decision
+        id="claimEligibility"
+        name="Claim Eligibility">
+
+        <decisionTable
+            id="claimEligibilityTable"
+            hitPolicy="FIRST">
+
+            <input
+                id="policyActiveInput"
+                label="Policy Active">
+                <inputExpression
+                    id="policyActiveExpression"
+                    typeRef="boolean">
+                    <text>policyActive</text>
+                </inputExpression>
+            </input>
+
+            <input
+                id="documentsCompleteInput"
+                label="Documents Complete">
+                <inputExpression
+                    id="documentsCompleteExpression"
+                    typeRef="boolean">
+                    <text>documentsComplete</text>
+                </inputExpression>
+            </input>
+
+            <input
+                id="withinLimitInput"
+                label="Within Limit">
+                <inputExpression
+                    id="withinLimitExpression"
+                    typeRef="boolean">
+                    <text>withinLimit</text>
+                </inputExpression>
+            </input>
+
+            <output
+                id="outcomeOutput"
+                name="outcome"
+                label="Outcome"
+                typeRef="string"/>
+
+            <output
+                id="enforcementOutput"
+                name="enforcement"
+                label="Enforcement"
+                typeRef="string"/>
+
+            <output
+                id="findingCodeOutput"
+                name="findingCode"
+                label="Finding Code"
+                typeRef="string"/>
+
+            <output
+                id="reasonOutput"
+                name="reason"
+                label="Reason"
+                typeRef="string"/>
+
+            <rule id="inactivePolicy">
+                <inputEntry>
+                    <text>false</text>
+                </inputEntry>
+                <inputEntry>
+                    <text>-</text>
+                </inputEntry>
+                <inputEntry>
+                    <text>-</text>
+                </inputEntry>
+
+                <outputEntry>
+                    <text>"REJECT"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>"HARD"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>"POLICY_INACTIVE"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>
+                        "Policy was inactive on the evaluation date"
+                    </text>
+                </outputEntry>
+            </rule>
+
+            <rule id="missingDocuments">
+                <inputEntry>
+                    <text>true</text>
+                </inputEntry>
+                <inputEntry>
+                    <text>false</text>
+                </inputEntry>
+                <inputEntry>
+                    <text>-</text>
+                </inputEntry>
+
+                <outputEntry>
+                    <text>"NEED_MORE_INFORMATION"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>"HARD"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>"MANDATORY_DOCUMENT_MISSING"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>
+                        "A mandatory claim document is missing or unverified"
+                    </text>
+                </outputEntry>
+            </rule>
+
+            <rule id="outsideLimit">
+                <inputEntry>
+                    <text>true</text>
+                </inputEntry>
+                <inputEntry>
+                    <text>true</text>
+                </inputEntry>
+                <inputEntry>
+                    <text>false</text>
+                </inputEntry>
+
+                <outputEntry>
+                    <text>"MANUAL_REVIEW"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>"HARD"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>"CLAIM_EXCEEDS_REMAINING_LIMIT"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>
+                        "Claim amount exceeds the remaining insured amount"
+                    </text>
+                </outputEntry>
+            </rule>
+
+            <rule id="eligible">
+                <inputEntry>
+                    <text>true</text>
+                </inputEntry>
+                <inputEntry>
+                    <text>true</text>
+                </inputEntry>
+                <inputEntry>
+                    <text>true</text>
+                </inputEntry>
+
+                <outputEntry>
+                    <text>"APPROVE"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>"SOFT"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>"BASE_ELIGIBILITY_SATISFIED"</text>
+                </outputEntry>
+                <outputEntry>
+                    <text>
+                        "Base policy, document and amount checks passed"
+                    </text>
+                </outputEntry>
+            </rule>
+
+        </decisionTable>
+    </decision>
+</definitions>
