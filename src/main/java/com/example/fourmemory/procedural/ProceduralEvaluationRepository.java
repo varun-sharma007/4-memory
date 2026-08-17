@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 
 @Repository
@@ -58,8 +59,8 @@ public class ProceduralEvaluationRepository {
                 result.hasHardFindings(),
                 inputSnapshotHash,
                 json(result),
-                startedAt,
-                completedAt
+                Timestamp.from(startedAt),
+                Timestamp.from(completedAt)
         );
     }
 

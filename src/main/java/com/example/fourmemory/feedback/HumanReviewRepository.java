@@ -1,10 +1,9 @@
 package com.example.fourmemory.feedback;
 
 import com.example.fourmemory.contract.DecisionOutcome;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-
-import java.util.UUID;
 
 @Repository
 public class HumanReviewRepository {
@@ -21,26 +20,33 @@ public class HumanReviewRepository {
             HumanReviewRequestDto request,
             DecisionOutcome systemDecision
     ) {
-        jdbcTemplate.update(
-                """
-                INSERT INTO fusion.human_review (
-                    decision_id,
-                    system_decision,
-                    reviewed_decision,
-                    accepted,
-                    reviewer,
-                    reason
-                )
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                request.decisionId(),
-                systemDecision == null
-                        ? null
-                        : systemDecision.name(),
-                request.reviewedDecision().name(),
-                request.accepted(),
-                request.reviewer(),
-                request.reason()
-        );
+        try {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO fusion.human_review (
+                        decision_id,
+                        system_decision,
+                        reviewed_decision,
+                        accepted,
+                        reviewer,
+                        reason
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    request.decisionId(),
+                    systemDecision == null
+                            ? null
+                            : systemDecision.name(),
+                    request.reviewedDecision().name(),
+                    request.accepted(),
+                    request.reviewer(),
+                    request.reason()
+            );
+        } catch (DuplicateKeyException exception) {
+            throw new IllegalStateException(
+                    "This decision has already been reviewed.",
+                    exception
+            );
+        }
     }
 }

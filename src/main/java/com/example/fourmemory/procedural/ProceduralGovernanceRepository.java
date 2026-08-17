@@ -4,6 +4,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,8 +52,8 @@ public class ProceduralGovernanceRepository {
                         (resultSet, rowNumber) ->
                                 mapPackage(resultSet),
                         properties.packageKey(),
-                        evaluationTime,
-                        evaluationTime
+                        Timestamp.from(evaluationTime),
+                        Timestamp.from(evaluationTime)
                 );
 
         if (packages.isEmpty()) {
@@ -64,22 +65,35 @@ public class ProceduralGovernanceRepository {
 
         PackageRow selected = packages.get(0);
 
+        List<Map.Entry<String, Double>> factorRows =
+                jdbcTemplate.query(
+                        """
+                        SELECT factor_key, weight
+                        FROM procedural.heuristic_factor
+                        WHERE package_version_id = ?
+                          AND enabled = TRUE
+                        ORDER BY factor_key
+                        """,
+                        (resultSet, rowNumber) ->
+                                Map.entry(
+                                        resultSet.getString(
+                                                "factor_key"
+                                        ),
+                                        resultSet.getDouble(
+                                                "weight"
+                                        )
+                                ),
+                        selected.id()
+                );
+
         Map<String, Double> weights =
                 new LinkedHashMap<>();
 
-        jdbcTemplate.query(
-                """
-                SELECT factor_key, weight
-                FROM procedural.heuristic_factor
-                WHERE package_version_id = ?
-                  AND enabled = TRUE
-                ORDER BY factor_key
-                """,
-                resultSet -> weights.put(
-                        resultSet.getString("factor_key"),
-                        resultSet.getDouble("weight")
-                ),
-                selected.id()
+        factorRows.forEach(entry ->
+                weights.put(
+                        entry.getKey(),
+                        entry.getValue()
+                )
         );
 
         return new RulePackageSelection(

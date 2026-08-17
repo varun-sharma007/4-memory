@@ -7,19 +7,20 @@ import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
-import org.semanticweb.HermiT.Reasoner;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.reasoner.InferenceType;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
-
+import org.semanticweb.HermiT.ReasonerFactory;
+import org.semanticweb.owlapi.vocab.OWL2Datatype;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.semanticweb.HermiT.Reasoner;
 
 @Component
 public class HermitClaimReasoner {
@@ -56,6 +57,11 @@ public class HermitClaimReasoner {
 
             OWLDataFactory factory =
                     manager.getOWLDataFactory();
+
+            OWLDatatype decimalDatatype =
+                    factory.getOWLDatatype(
+                            OWL2Datatype.XSD_DECIMAL.getIRI()
+                    );
 
             OWLNamedIndividual claim =
                     factory.getOWLNamedIndividual(
@@ -110,12 +116,18 @@ public class HermitClaimReasoner {
                             iri("claimAmount")
                     );
 
+            OWLLiteral claimAmountLiteral =
+                    factory.getOWLLiteral(
+                            context.claimedAmount().toPlainString(),
+                            decimalDatatype
+                    );
+
             manager.addAxiom(
                     ontology,
                     factory.getOWLDataPropertyAssertionAxiom(
                             claimAmount,
                             claim,
-                            context.claimedAmount()
+                            claimAmountLiteral
                     )
             );
 
@@ -138,12 +150,18 @@ public class HermitClaimReasoner {
                             iri("remainingInsuredAmount")
                     );
 
+            OWLLiteral remainingAmountLiteral =
+                    factory.getOWLLiteral(
+                            context.remainingInsuredAmount().toPlainString(),
+                            decimalDatatype
+                    );
+
             manager.addAxiom(
                     ontology,
                     factory.getOWLDataPropertyAssertionAxiom(
                             remainingAmount,
                             policy,
-                            context.remainingInsuredAmount()
+                            remainingAmountLiteral
                     )
             );
 
@@ -156,7 +174,7 @@ public class HermitClaimReasoner {
             );
 
             OWLReasoner reasoner =
-                    new Reasoner.ReasonerFactory()
+                    new ReasonerFactory()
                             .createReasoner(ontology);
 
             reasoner.precomputeInferences(

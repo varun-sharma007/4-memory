@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Timestamp;
+
 @Repository
 public class FusionDecisionRepository {
 
@@ -59,7 +61,7 @@ public class FusionDecisionRepository {
                 json(input.trustSnapshotIds()),
                 json(decision.combinedMasses()),
                 json(decision.trace()),
-                decision.createdAt()
+                Timestamp.from(decision.createdAt())
         );
     }
 

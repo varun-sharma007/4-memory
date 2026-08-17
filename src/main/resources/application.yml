@@ -11,18 +11,28 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/four_memory}
     username: ${DB_USERNAME:four_memory}
     password: ${DB_PASSWORD:four_memory}
+    driver-class-name: org.postgresql.Driver
+
     hikari:
       maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
 
   flyway:
     enabled: true
     locations: classpath:db/migration
+    baseline-on-migrate: false
+    validate-on-migrate: true
 
   jackson:
     serialization:
       write-dates-as-timestamps: false
 
 management:
+  endpoint:
+    health:
+      show-details: always
+
   endpoints:
     web:
       exposure:
@@ -46,7 +56,7 @@ app:
 
   statistical:
     method: BETA_REPUTATION
-    method-version: 1.0
+    method-version: "1.0"
     minimum-specific-samples: 20
     default-alpha: 8.0
     default-beta: 2.0

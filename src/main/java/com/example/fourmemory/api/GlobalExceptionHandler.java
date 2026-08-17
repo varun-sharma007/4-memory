@@ -8,10 +8,14 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-
+    private static final Logger LOGGER =
+            LoggerFactory.getLogger(
+                    GlobalExceptionHandler.class
+            );
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> validation(
             MethodArgumentNotValidException exception
@@ -60,6 +64,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> general(
             Exception exception
     ) {
+        LOGGER.error(
+                "Unhandled application error",
+                exception
+        );
+
         return ResponseEntity.status(
                 HttpStatus.INTERNAL_SERVER_ERROR
         ).body(

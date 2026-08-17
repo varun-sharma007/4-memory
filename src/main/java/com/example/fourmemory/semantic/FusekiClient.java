@@ -36,18 +36,11 @@ public class FusekiClient {
             String graphUri,
             String turtle
     ) {
-        String encodedGraph = URLEncoder.encode(
-                graphUri,
-                StandardCharsets.UTF_8
-        );
-
         webClient.put()
-                .uri(
-                        "/"
-                                + properties.dataset()
-                                + "/data?graph="
-                                + encodedGraph
-                )
+                .uri(uriBuilder -> uriBuilder
+                        .pathSegment(properties.dataset(), "data")
+                        .queryParam("graph", graphUri)
+                        .build())
                 .contentType(
                         MediaType.valueOf("text/turtle")
                 )

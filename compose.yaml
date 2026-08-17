@@ -1,62 +1,175 @@
+name: four-memory-poc
+
 services:
+
+  # ============================================================
+  # Spring Boot API
+  # ============================================================
+  spring-boot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: four-memory-api
+    restart: unless-stopped
+
+    ports:
+      - "8080:8080"
+
+    environment:
+      # PostgreSQL
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-four_memory}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-four_memory}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-four_memory}
+
+      # FastAPI Embedding Service
+      EMBEDDING_SERVICE_URL: http://embedding-service:8090
+
+      # Apache Jena Fuseki
+      FUSEKI_URL: http://fuseki:3030
+
+      # Gemini
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+      embedding-service:
+        condition: service_healthy
+
+      fuseki:
+        condition: service_started
+
+    networks:
+      - four-memory-network
+
+
+  # ============================================================
+  # PostgreSQL + pgvector
+  # ============================================================
   postgres:
     image: pgvector/pgvector:pg16
     container_name: four-memory-postgres
+    restart: unless-stopped
+
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-four_memory}
       POSTGRES_USER: ${POSTGRES_USER:-four_memory}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-four_memory}
+
     ports:
       - "5432:5432"
+
     volumes:
       - postgres-data:/var/lib/postgresql/data
+
     healthcheck:
       test:
         - CMD-SHELL
-        - pg_isready -U ${POSTGRES_USER:-four_memory} -d ${POSTGRES_DB:-four_memory}
+        - >
+          pg_isready
+          -U ${POSTGRES_USER:-four_memory}
+          -d ${POSTGRES_DB:-four_memory}
       interval: 5s
       timeout: 5s
       retries: 20
+      start_period: 10s
 
+    networks:
+      - four-memory-network
+
+
+  # ============================================================
+  # Apache Jena Fuseki
+  # ============================================================
   fuseki:
-    image: stain/jena-fuseki:5.1.0
+    image: stain/jena-fuseki:latest
     container_name: four-memory-fuseki
+    restart: unless-stopped
+
     environment:
       ADMIN_PASSWORD: ${FUSEKI_ADMIN_PASSWORD:-changeit}
-    command:
-      - /jena-fuseki/fuseki-server
-      - --mem
-      - /claims
+
+      # Creates the /claims dataset during initial startup
+      FUSEKI_DATASET_1: claims
+
+      # Enables TDB2 storage
+      TDB: "2"
+
+      # Fuseki JVM memory
+      JVM_ARGS: "-Xms512m -Xmx2g"
+
     ports:
       - "3030:3030"
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - wget -q --spider http://localhost:3030/$/ping || exit 1
-      interval: 10s
-      timeout: 5s
-      retries: 30
 
+    volumes:
+      - fuseki-data:/fuseki
+
+    networks:
+      - four-memory-network
+
+
+  # ============================================================
+  # Sentence Transformer Embedding Service
+  # ============================================================
   embedding-service:
     build:
       context: ./embedding-service
+      dockerfile: Dockerfile
+
     container_name: four-memory-embeddings
+    restart: unless-stopped
+
     environment:
       MODEL_NAME: sentence-transformers/all-mpnet-base-v2
+      HF_HOME: /root/.cache/huggingface
+      TRANSFORMERS_CACHE: /root/.cache/huggingface
+
     ports:
       - "8090:8090"
+
     volumes:
       - embedding-model-cache:/root/.cache/huggingface
+
     healthcheck:
       test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://localhost:8090/health')"
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8090/health')"
+        ]
       interval: 15s
-      timeout: 10s
-      retries: 30
+      timeout: 15s
+      retries: 40
+      start_period: 10m
 
+    networks:
+      - four-memory-network
+
+
+# ==============================================================
+# Persistent Docker Volumes
+# ==============================================================
 volumes:
+
   postgres-data:
+    name: four-memory-postgres-data
+
+  fuseki-data:
+    name: four-memory-fuseki-data
+
   embedding-model-cache:
+    name: four-memory-embedding-model-cache
+
+
+# ==============================================================
+# Docker Network
+# ==============================================================
+networks:
+
+  four-memory-network:
+    name: four-memory-network
+    driver: bridge

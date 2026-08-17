@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -136,7 +137,7 @@ public class StatisticalRepository {
                 methodVersion,
                 previousSnapshotId,
                 reason,
-                createdAt
+                Timestamp.from(createdAt)
         );
 
         return new TrustSnapshot(

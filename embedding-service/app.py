@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import List
 
@@ -12,14 +13,31 @@ MODEL_NAME = os.getenv(
     "sentence-transformers/all-mpnet-base-v2"
 )
 
+
+@lru_cache(maxsize=1)
+def model() -> SentenceTransformer:
+    return SentenceTransformer(MODEL_NAME)
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    # Download and load the model before reporting readiness.
+    model()
+    yield
+
+
 app = FastAPI(
     title="Four-Memory Embedding Service",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
 
 class EmbeddingRequest(BaseModel):
-    texts: List[str] = Field(min_length=1, max_length=100)
+    texts: List[str] = Field(
+        min_length=1,
+        max_length=100
+    )
 
 
 class EmbeddingResponse(BaseModel):
@@ -28,20 +46,19 @@ class EmbeddingResponse(BaseModel):
     vectors: List[List[float]]
 
 
-@lru_cache(maxsize=1)
-def model() -> SentenceTransformer:
-    return SentenceTransformer(MODEL_NAME)
-
-
 @app.get("/health")
 def health():
     return {
         "status": "UP",
-        "model": MODEL_NAME
+        "model": MODEL_NAME,
+        "loaded": model.cache_info().currsize > 0
     }
 
 
-@app.post("/v1/embeddings", response_model=EmbeddingResponse)
+@app.post(
+    "/v1/embeddings",
+    response_model=EmbeddingResponse
+)
 def embeddings(request: EmbeddingRequest):
     encoded = model().encode(
         request.texts,
